@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5"/>
+<title>Crazy Fondue Ranking 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --slate:#1d2530; --slate2:#28323f; --ink:#eef2f6; --muted:#9fb0c0;
+    --gold:#f0b429; --line:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#0f141b}
+  #map{position:absolute;inset:0;background:#dfe6ec}
+
+  /* Title */
+  .titlecard{
+    position:absolute;top:14px;left:14px;z-index:1000;
+    background:rgba(29,37,48,.90);backdrop-filter:blur(8px);
+    color:var(--ink);border:1px solid var(--line);border-radius:14px;
+    padding:12px 16px;max-width:min(78vw,340px);box-shadow:0 8px 30px rgba(0,0,0,.28)
+  }
+  .titlecard h1{
+    font-family:Fraunces,serif;font-weight:600;font-size:22px;line-height:1;margin:0;
+    letter-spacing:.2px
+  }
+  .titlecard h1 .em{color:var(--gold)}
+  .titlecard p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.35}
+  .stats{margin-top:8px;display:flex;gap:14px;font-size:11px;color:var(--muted)}
+  .stats b{color:var(--ink);font-weight:700;font-size:14px;display:block;font-family:Fraunces,serif}
+
+  /* Legend */
+  .legend{
+    position:absolute;top:14px;right:14px;z-index:1000;
+    background:rgba(29,37,48,.92);backdrop-filter:blur(8px);
+    color:var(--ink);border:1px solid var(--line);border-radius:14px;
+    width:210px;box-shadow:0 8px 30px rgba(0,0,0,.28);overflow:hidden
+  }
+  .legend .lg-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer
+  }
+  .legend .lg-head span{font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+  .legend .lg-head .chev{transition:transform .2s;color:var(--muted)}
+  .legend.collapsed .chev{transform:rotate(-90deg)}
+  .legend.collapsed .lg-body{display:none}
+  .lg-body{max-height:min(52vh,420px);overflow:auto;padding:6px}
+  .lg-item{
+    display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px;cursor:pointer;
+    user-select:none;transition:background .15s
+  }
+  .lg-item:hover{background:rgba(255,255,255,.06)}
+  .lg-item.off{opacity:.38}
+  .lg-item .sw{width:14px;height:14px;border-radius:4px;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.25) inset}
+  .lg-item .nm{flex:1;font-size:13px;font-weight:500}
+  .lg-item .ct{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+  .lg-tools{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}
+  .lg-tools button{
+    flex:1;background:var(--slate2);color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:6px 0;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit
+  }
+  .lg-tools button:hover{border-color:var(--gold);color:var(--gold)}
+
+  /* Pie markers */
+  .pie-icon{background:none!important;border:none!important}
+  .pie{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transition:transform .12s}
+  .pie:hover{transform:scale(1.08)}
+
+  /* Popup */
+  .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.3)}
+  .leaflet-popup-content{margin:12px 14px}
+  .pop-h{font-family:Fraunces,serif;font-weight:600;font-size:16px;margin-bottom:8px;color:#1d2530}
+  .pop-t{border-collapse:collapse;width:100%}
+  .pop-t td{padding:3px 0;font-size:13px;color:#243040}
+  .pop-t td.num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding-left:18px}
+  .pop-t .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(0,0,0,.12) inset}
+  .pop-c{margin-top:9px;padding-top:8px;border-top:1px solid #eceff3;font-size:11px;color:#8a97a5;font-variant-numeric:tabular-nums}
+  .zoombtn{margin-top:10px;width:100%;background:#1d2530;color:#fff;border:none;border-radius:8px;padding:8px 0;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+  .zoombtn:hover{background:#f0b429;color:#1d2530}
+
+  .fitbtn{
+    position:absolute;left:14px;bottom:22px;z-index:1000;
+    background:rgba(29,37,48,.92);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:9px 13px;font-size:12px;font-weight:600;cursor:pointer;
+    font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);backdrop-filter:blur(8px)
+  }
+  .fitbtn:hover{border-color:var(--gold);color:var(--gold)}
+  .leaflet-control-attribution{font-size:10px}
+
+  @media (max-width:560px){
+    .titlecard{max-width:calc(100vw - 28px)}
+    .legend{width:170px}
+    .titlecard h1{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="titlecard">
+  <h1>Crazy <span class="em">Fondue</span> Ranking 2026</h1>
+  <p>Chaque fondue, cartographiée. Les points grossissent selon la quantité de fondue mangée à cet endroit, et se colorent selon qui l'a mangée. Zoomez pour séparer les groupes de points ; cliquez sur un point pour voir le détail.</p>
+  <div class="stats">
+    <div><b id="s-fon">–</b>fondues</div>
+    <div><b id="s-loc">–</b>lieux</div>
+    <div><b id="s-ppl">–</b>mangeurs</div>
+  </div>
+</div>
+
+<div class="legend" id="legend">
+  <div class="lg-head" id="lg-head"><span>Qui a mangé quoi</span><span class="chev">▾</span></div>
+  <div class="lg-body" id="lg-body"></div>
+  <div class="lg-tools">
+    <button id="lg-all">Tout</button>
+    <button id="lg-none">Aucun</button>
+  </div>
+</div>
+
+<button class="fitbtn" id="fitbtn">◎ Zoomer sur tout</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const ROWS = [{"name": "Adrian", "date": "04-01-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Jonathan", "date": "05-01-2026", "lat": 46.5277, "lng": 6.9002}, {"name": "Bastien", "date": "04-01-2026", "lat": 47.078746, "lng": 6.889473}, {"name": "Jonathan", "date": "07-01-2026", "lat": 46.5277, "lng": 6.9002}, {"name": "Adrian", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Luc", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Juan", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Bastien", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Nadège", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Noemi", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Léna", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Baptiste", "date": "10-01-2026", "lat": 46.195345, "lng": 6.875172}, {"name": "Luc", "date": "13-01-2026", "lat": 47.095611, "lng": 6.832844}, {"name": "Nadège", "date": "01-01-2026", "lat": 45.951131, "lng": 7.20958}, {"name": "Adrian", "date": "17-01-2026", "lat": 47.44814, "lng": 7.60793}, {"name": "Adrian", "date": "21-01-2026", "lat": 46.206917, "lng": 7.868753}, {"name": "Jonathan", "date": "24-01-2026", "lat": 46.228906, "lng": 7.152076}, {"name": "Eloi", "date": "24-01-2026", "lat": 46.723247, "lng": 7.101406}, {"name": "Leah", "date": "17-01-2026", "lat": 46.8024505, "lng": 9.8438145}, {"name": "Leah", "date": "27-01-2026", "lat": 46.8024505, "lng": 9.8438145}, {"name": "Luc", "date": "30-01-2026", "lat": 47.037241, "lng": 6.874382}, {"name": "Alberto", "date": "31-01-2026", "lat": 45.863688, "lng": 8.983468}, {"name": "Adrian", "date": "01-02-2026", "lat": 46.195501, "lng": 7.842151}, {"name": "Bastien", "date": "01-02-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Jonathan", "date": "01-02-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Léna", "date": "01-02-2026", "lat": 46.23536, "lng": 5.974453}, {"name": "Léna", "date": "03-02-2026", "lat": 46.519154, "lng": 6.558513}, {"name": "Jonathan", "date": "03-02-2026", "lat": 46.164391, "lng": 6.938699}, {"name": "Luc", "date": "03-02-2026", "lat": 47.113992, "lng": 6.830459}, {"name": "Luc", "date": "08-02-2026", "lat": 46.971736, "lng": 6.588461}, {"name": "Jonathan", "date": "09-02-2026", "lat": 47.042773, "lng": 6.846977}, {"name": "Bastien", "date": "07-02-2026", "lat": 47.005153, "lng": 7.019335}, {"name": "Bastien", "date": "08-02-2026", "lat": 46.971736, "lng": 6.588461}, {"name": "Jonathan", "date": "11-02-2026", "lat": 46.8022, "lng": 7.146357}, {"name": "Nadège", "date": "14-02-2026", "lat": 46.518259, "lng": 6.6}, {"name": "Luc", "date": "21-02-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Adrian", "date": "22-02-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Jonathan", "date": "22-02-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Noemi", "date": "23-02-2026", "lat": 47.145293, "lng": 7.26895}, {"name": "Eloi", "date": "25-02-2026", "lat": 46.17603, "lng": 6.867419}, {"name": "Jonathan", "date": "28-02-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Juan", "date": "18-02-2026", "lat": 46.421252, "lng": 7.09783}, {"name": "Adrian", "date": "04-03-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Luc", "date": "08-03-2026", "lat": 46.998256, "lng": 6.913482}, {"name": "Nadège", "date": "08-03-2026", "lat": 46.998256, "lng": 6.913482}, {"name": "Adrian", "date": "08-03-2026", "lat": 46.998256, "lng": 6.913482}, {"name": "Léna", "date": "14-03-2026", "lat": 46.23536, "lng": 5.974453}, {"name": "Adrian", "date": "18-03-2026", "lat": 55.78431, "lng": 12.47663}, {"name": "Jonathan", "date": "23-03-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Adrian", "date": "27-03-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Luc", "date": "29-03-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Bastien", "date": "29-03-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Jonathan", "date": "29-03-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Adrian", "date": "29-03-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Bastien", "date": "27-03-2026", "lat": 47.078249, "lng": 7.066413}, {"name": "Bastien", "date": "23-03-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Léna", "date": "03-04-2026", "lat": 46.030405, "lng": 7.274275}, {"name": "Nadège", "date": "03-04-2026", "lat": 46.030405, "lng": 7.274275}, {"name": "Adrian", "date": "02-04-2026", "lat": 47.45078, "lng": 7.08197}, {"name": "Luc", "date": "10-04-2026", "lat": 47.25437, "lng": 7.002383}, {"name": "Juan", "date": "17-04-2026", "lat": 49.26922, "lng": -123.15539}, {"name": "Jonathan", "date": "19-04-2026", "lat": 47.126885, "lng": 7.045522}, {"name": "Adrian", "date": "19-04-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Luc", "date": "20-04-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Jonathan", "date": "26-04-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Jonathan", "date": "29-04-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Noemi", "date": "10-04-2026", "lat": 47.14963, "lng": 7.25888}, {"name": "Luc", "date": "06-05-2026", "lat": 46.636799, "lng": 6.661028}, {"name": "Noemi", "date": "07-05-2026", "lat": 47.145293, "lng": 7.26895}, {"name": "Adrian", "date": "25-05-2026", "lat": 47.44337, "lng": 7.60717}, {"name": "Bastien", "date": "26-04-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Bastien", "date": "09-05-2026", "lat": 14.965563, "lng": -24.366638}, {"name": "Leah", "date": "01-05-2026", "lat": 46.8024505, "lng": 9.8438145}, {"name": "Jonathan", "date": "31-05-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Luc", "date": "31-05-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Bastien", "date": "31-05-2026", "lat": 47.008013, "lng": 7.000163}, {"name": "Bastien", "date": "08-06-2026", "lat": 47.043216, "lng": 7.055243}, {"name": "Luc", "date": "08-06-2026", "lat": 47.114115, "lng": 6.828406}, {"name": "Luc", "date": "20-06-2026", "lat": 46.144637, "lng": 6.970648}, {"name": "Adrian", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Luc", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Bastien", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Nadège", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Noemi", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Eloi", "date": "10-07-2026", "lat": 47.254376, "lng": 7.002367}, {"name": "Jonathan", "date": "08-06-2026", "lat": 47.028124, "lng": 7.048081}, {"name": "Jonathan", "date": "04-07-2026", "lat": 45.999749, "lng": 7.627197}, {"name": "Luc", "date": "01-08-2026", "lat": 47.113122, "lng": 6.828108}, {"name": "Jonathan", "date": "03-08-2026", "lat": 46.87043, "lng": 6.746804}, {"name": "Bastien", "date": "01-08-2026", "lat": 47.010462, "lng": 6.982001}];
+
+const COLORS = {
+  "Jonathan":"#e6194b","Luc":"#3cb44b","Adrian":"#4363d8","Bastien":"#f58231",
+  "Nadège":"#911eb4","Noemi":"#008080","Léna":"#f032e6","Juan":"#9a6324",
+  "Eloi":"#808000","Leah":"#000075","Baptiste":"#e6b800","Alberto":"#808080"
+};
+const TOL = 4; // decimals ~ 11 m: rows within this merge into one point at full zoom
+
+const keyOf=(lat,lng)=>lat.toFixed(TOL)+","+lng.toFixed(TOL);
+
+function aggregate(rows){
+  const m=new Map();
+  for(const r of rows){
+    const k=keyOf(r.lat,r.lng);
+    if(!m.has(k)) m.set(k,{lats:[],lngs:[],counts:{},total:0});
+    const o=m.get(k);
+    o.lats.push(r.lat);o.lngs.push(r.lng);
+    o.counts[r.name]=(o.counts[r.name]||0)+1;o.total++;
+  }
+  const out=[];
+  for(const o of m.values()){
+    out.push({
+      lat:o.lats.reduce((a,b)=>a+b,0)/o.lats.length,
+      lng:o.lngs.reduce((a,b)=>a+b,0)/o.lngs.length,
+      counts:o.counts,total:o.total
+    });
+  }
+  return out;
+}
+
+const radiusFor=t=>Math.round(11+5.4*Math.sqrt(t));
+const polar=(cx,cy,r,deg)=>{const a=(deg-90)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+
+function pieSVG(counts,total){
+  const r=radiusFor(total),size=2*r,cx=r,cy=r,rh=Math.max(8,r*0.5);
+  const entries=Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  let slices="";
+  if(entries.length===1){
+    slices=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${COLORS[entries[0][0]]||'#888'}" stroke="#fff" stroke-width="1"/>`;
+  }else{
+    let ang=0;
+    for(const [name,c] of entries){
+      const a0=ang,a1=ang+360*c/total;ang=a1;
+      const [x0,y0]=polar(cx,cy,r,a0),[x1,y1]=polar(cx,cy,r,a1);
+      const large=(a1-a0)>180?1:0;
+      slices+=`<path d="M${cx} ${cy} L${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z" fill="${COLORS[name]||'#888'}" stroke="#fff" stroke-width="1.1"/>`;
+    }
+  }
+  const fs=total>=100?10:(total>=10?12.5:13.5);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+    ${slices}
+    <circle cx="${cx}" cy="${cy}" r="${rh}" fill="#ffffff" stroke="rgba(0,0,0,.06)" stroke-width="1"/>
+    <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="Inter,sans-serif" font-weight="700" font-size="${fs}" fill="#242c36">${total}</text>
+  </svg>`;
+}
+
+function makeIcon(counts,total){
+  const r=radiusFor(total);
+  return L.divIcon({html:`<div class="pie">${pieSVG(counts,total)}</div>`,className:'pie-icon',
+    iconSize:[2*r,2*r],iconAnchor:[r,r],popupAnchor:[0,-r]});
+}
+
+function breakdownHTML(counts,total,coords){
+  const entries=Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  const body=entries.map(([n,c])=>
+    `<tr><td><span class="sw" style="background:${COLORS[n]||'#888'}"></span>${n}</td><td class="num">${c}</td></tr>`).join("");
+  return `<div class="pop-h">${total} fondue${total>1?'s':''} ici</div>
+    <table class="pop-t">${body}</table>
+    ${coords?`<div class="pop-c">${coords}</div>`:''}`;
+}
+
+function aggChildren(kids){
+  const counts={};let total=0;
+  for(const k of kids)for(const [n,c] of Object.entries(k.options.counts)){counts[n]=(counts[n]||0)+c;total+=c;}
+  return {counts,total};
+}
+
+// ---- map ----
+const map=L.map('map',{maxZoom:18,zoomControl:true}).setView([46.85,7.55],8);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+  maxZoom:19,subdomains:'abcd',
+  attribution:'&copy; OpenStreetMap contributors &copy; CARTO'
+}).addTo(map);
+
+let active=new Set(Object.keys(COLORS));
+let cluster=null;
+
+function build(){
+  if(cluster) map.removeLayer(cluster);
+  cluster=L.markerClusterGroup({
+    maxClusterRadius:64,
+    showCoverageOnHover:false,
+    zoomToBoundsOnClick:false,
+    spiderfyOnMaxZoom:false,
+    disableClusteringAtZoom:18,
+    iconCreateFunction:cl=>{
+      const {counts,total}=aggChildren(cl.getAllChildMarkers());
+      const r=radiusFor(total);
+      return L.divIcon({html:`<div class="pie">${pieSVG(counts,total)}</div>`,className:'pie-icon',iconSize:[2*r,2*r]});
+    }
+  });
+  cluster.on('clusterclick',e=>{
+    const {counts,total}=aggChildren(e.layer.getAllChildMarkers());
+    const bounds=e.layer.getBounds();
+    const id='z'+Math.random().toString(36).slice(2);
+    const html=breakdownHTML(counts,total,null)+`<button id="${id}" class="zoombtn">Zoomer pour séparer ▸</button>`;
+    L.popup({maxWidth:260,autoPanPadding:[40,40]}).setLatLng(e.layer.getLatLng()).setContent(html).openOn(map);
+    setTimeout(()=>{const b=document.getElementById(id);if(b)b.onclick=()=>{map.closePopup();map.fitBounds(bounds.pad(0.35));};},0);
+  });
+  const nodes=aggregate(ROWS.filter(r=>active.has(r.name)));
+  for(const nd of nodes){
+    const m=L.marker([nd.lat,nd.lng],{icon:makeIcon(nd.counts,nd.total),counts:nd.counts,total:nd.total});
+    m.bindPopup(breakdownHTML(nd.counts,nd.total,`${nd.lat.toFixed(5)}, ${nd.lng.toFixed(5)}`),{maxWidth:260});
+    cluster.addLayer(m);
+  }
+  map.addLayer(cluster);
+}
+
+// ---- legend ----
+const totals={};ROWS.forEach(r=>totals[r.name]=(totals[r.name]||0)+1);
+const order=Object.keys(COLORS).sort((a,b)=>(totals[b]||0)-(totals[a]||0)||a.localeCompare(b));
+const lgBody=document.getElementById('lg-body');
+order.forEach(n=>{
+  const it=document.createElement('div');
+  it.className='lg-item';it.dataset.name=n;
+  it.innerHTML=`<span class="sw" style="background:${COLORS[n]}"></span><span class="nm">${n}</span><span class="ct">${totals[n]||0}</span>`;
+  it.onclick=()=>{
+    if(active.has(n)){active.delete(n);it.classList.add('off');}
+    else{active.add(n);it.classList.remove('off');}
+    build();
+  };
+  lgBody.appendChild(it);
+});
+function syncLegend(){document.querySelectorAll('.lg-item').forEach(it=>it.classList.toggle('off',!active.has(it.dataset.name)));}
+document.getElementById('lg-all').onclick=()=>{active=new Set(Object.keys(COLORS));syncLegend();build();};
+document.getElementById('lg-none').onclick=()=>{active=new Set();syncLegend();build();};
+document.getElementById('lg-head').onclick=()=>document.getElementById('legend').classList.toggle('collapsed');
+
+// stats
+document.getElementById('s-fon').textContent=ROWS.length;
+document.getElementById('s-loc').textContent=aggregate(ROWS).length;
+document.getElementById('s-ppl').textContent=Object.keys(totals).length;
+
+// fit-all
+const allBounds=L.latLngBounds(ROWS.map(r=>[r.lat,r.lng]));
+document.getElementById('fitbtn').onclick=()=>map.fitBounds(allBounds.pad(0.08));
+
+build();
+</script>
+</body>
+</html>
