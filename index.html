@@ -18,9 +18,17 @@
   html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;background:#0f141b}
   #map{position:absolute;inset:0;background:#dfe6ec}
 
+  /* HUD wrapper: title + legend share a flex row and wrap instead of overlapping */
+  .hud{
+    position:absolute;top:14px;left:14px;right:14px;z-index:1000;
+    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;
+    pointer-events:none
+  }
+  .hud>*{pointer-events:auto}
+
   /* Title */
   .titlecard{
-    position:absolute;top:14px;left:14px;z-index:1000;
+    flex:1 1 260px;min-width:0;
     background:rgba(29,37,48,.90);backdrop-filter:blur(8px);
     color:var(--ink);border:1px solid var(--line);border-radius:14px;
     padding:12px 16px;max-width:min(78vw,340px);box-shadow:0 8px 30px rgba(0,0,0,.28)
@@ -33,10 +41,13 @@
   .titlecard p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.35}
   .stats{margin-top:8px;display:flex;gap:14px;font-size:11px;color:var(--muted)}
   .stats b{color:var(--ink);font-weight:700;font-size:14px;display:block;font-family:Fraunces,serif}
+  .tc-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .tc-chev{display:none;color:var(--muted);transition:transform .2s;flex:0 0 auto}
+  .titlecard.collapsed .tc-body{display:none}
 
   /* Legend */
   .legend{
-    position:absolute;top:14px;right:14px;z-index:1000;
+    flex:0 0 210px;
     background:rgba(29,37,48,.92);backdrop-filter:blur(8px);
     color:var(--ink);border:1px solid var(--line);border-radius:14px;
     width:210px;box-shadow:0 8px 30px rgba(0,0,0,.28);overflow:hidden
@@ -93,31 +104,42 @@
   .leaflet-control-attribution{font-size:10px}
 
   @media (max-width:560px){
-    .titlecard{max-width:calc(100vw - 28px)}
-    .legend{width:170px}
+    .hud{gap:8px}
+    .titlecard{flex-basis:100%;max-width:calc(100vw - 28px)}
+    .legend{width:170px;margin-left:auto}
     .titlecard h1{font-size:19px}
+    .tc-head{cursor:pointer}
+    .tc-chev{display:inline-block}
+    .titlecard.collapsed .tc-chev{transform:rotate(-90deg)}
   }
 </style>
 </head>
 <body>
 <div id="map"></div>
 
-<div class="titlecard">
-  <h1>Crazy <span class="em">Fondue</span> Ranking 2026</h1>
-  <p>Chaque fondue, cartographiée. Les points grossissent selon la quantité de fondue mangée à cet endroit, et se colorent selon qui l'a mangée. Zoomez pour séparer les groupes de points ; cliquez sur un point pour voir le détail.</p>
-  <div class="stats">
-    <div><b id="s-fon">–</b>fondues</div>
-    <div><b id="s-loc">–</b>lieux</div>
-    <div><b id="s-ppl">–</b>mangeurs</div>
+<div class="hud">
+  <div class="titlecard" id="titlecard">
+    <div class="tc-head" id="tc-head">
+      <h1>Crazy <span class="em">Fondue</span> Ranking 2026</h1>
+      <span class="tc-chev">▾</span>
+    </div>
+    <div class="tc-body">
+      <p>Chaque fondue, cartographiée. Les points grossissent selon la quantité de fondue mangée à cet endroit, et se colorent selon qui l'a mangée. Zoomez pour séparer les groupes de points ; cliquez sur un point pour voir le détail.</p>
+      <div class="stats">
+        <div><b id="s-fon">–</b>fondues</div>
+        <div><b id="s-loc">–</b>lieux</div>
+        <div><b id="s-ppl">–</b>mangeurs</div>
+      </div>
+    </div>
   </div>
-</div>
 
-<div class="legend" id="legend">
-  <div class="lg-head" id="lg-head"><span>Qui a mangé quoi</span><span class="chev">▾</span></div>
-  <div class="lg-body" id="lg-body"></div>
-  <div class="lg-tools">
-    <button id="lg-all">Tout</button>
-    <button id="lg-none">Aucun</button>
+  <div class="legend" id="legend">
+    <div class="lg-head" id="lg-head"><span>Qui a mangé quoi</span><span class="chev">▾</span></div>
+    <div class="lg-body" id="lg-body"></div>
+    <div class="lg-tools">
+      <button id="lg-all">Tout</button>
+      <button id="lg-none">Aucun</button>
+    </div>
   </div>
 </div>
 
@@ -264,6 +286,9 @@ function syncLegend(){document.querySelectorAll('.lg-item').forEach(it=>it.class
 document.getElementById('lg-all').onclick=()=>{active=new Set(Object.keys(COLORS));syncLegend();build();};
 document.getElementById('lg-none').onclick=()=>{active=new Set();syncLegend();build();};
 document.getElementById('lg-head').onclick=()=>document.getElementById('legend').classList.toggle('collapsed');
+document.getElementById('tc-head').onclick=()=>{
+  if(window.matchMedia('(max-width:560px)').matches) document.getElementById('titlecard').classList.toggle('collapsed');
+};
 
 // stats
 document.getElementById('s-fon').textContent=ROWS.length;
